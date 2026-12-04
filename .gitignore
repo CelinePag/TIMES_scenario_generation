@@ -6,7 +6,13 @@ perso/
 
 # IDE/ cache
 .spyproject/
+.vscode/
 __pycache__/
 figures/
 
+# Local material, not published
+paper/
+times_runner/
 
+# Data and results of the studies (not published)
+*.csv

@@ -133,15 +133,20 @@ class ExcelTIMES:
                             break
 
 
-    def write_scenarios_par(self, K_clusters:dict, N:int):
+    def write_scenarios_par(self, K_clusters:dict, N:int, K_probas:dict=None, levels=None):
         """ Write the parametric sheet to associate each case with a number of scenarios for the reduced SP.
         Parameters:
         - K_clusters: clustering of the scenarios like {1:[1,2,5], 3:[3,6]} with K values keys
         - N: the total number of scenarios of the full SP
+        - K_probas: optional {K: {representative: probability}}; default probability is len(cluster)/N
+        - levels: names of the levels of the uncertainties (blocks of the template), default HIGH, LOW, MID
         """
+        K_probas = K_probas or {}
 
         target_proba = "PROBA"
-        target_level = ["HIGH", "LOW", "MID"]
+        target_level = list(levels) if levels else ["HIGH", "LOW", "MID"]
+        # the level column of source_scenarios may spell the middle level differently
+        level_aliases = {"MED": "MID", "MEDIUM": "MID"}
         cells_target = {t:None for t in target_level+[target_proba]}
 
         dict_case_to_K = {}
@@ -177,8 +182,9 @@ class ExcelTIMES:
         for K, cluster in K_clusters.items():
             # Write probability of each scenario of the approximate problem for all cases
             s = 1
-            for list_scenarios in cluster.values():
-                proba_cluster = len(list_scenarios) / N
+            probas = K_probas.get(K) or {}
+            for repre, list_scenarios in cluster.items():
+                proba_cluster = probas.get(repre, len(list_scenarios) / N)
                 self.ws.cell(column=cells_target[target_proba][1]+dict_case_to_K[K],
                             row=cells_target[target_proba][0]+s,
                             value=proba_cluster)
@@ -187,7 +193,7 @@ class ExcelTIMES:
             # Write the scenarios associated with the right level of uncertainties
             col_level, col_uncert, col_fullSP = 1, 2, 3
             representatives = cluster.keys()
-            for row in range(1,100):
+            for row in range(4,100):
                 if self.ws.cell(row=row, column=col_level).value is None:
                     if self.ws.cell(row=row+1, column=col_level).value is None:
                         break
@@ -195,7 +201,10 @@ class ExcelTIMES:
                     # We locate the uncertainty
                 else:
                     level = self.ws.cell(row=row, column=col_level).value
+                    level = level_aliases.get(level, level)
                     # We locate the level of uncertainty
+                    if cells_target.get(level) is None:
+                        continue
                     txt = ""
                     first = True
                     # For each scenario, we redefine the numerotation of scenarios based on new K
